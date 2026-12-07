@@ -61,21 +61,29 @@ AI_CN = [
     (re.compile(r"怎么可能[！?？!]|这不可能|他(?:到底)?是什么(?:怪物|人)[！?？!]|一拳就|竟然[^。！？]{0,10}[！!]{1}"),
      '疑似「捧哏惊叹」→ 改成失态动作或实际行动'),
 ]
-PERIOD_CUE_CN = re.compile(r"(?:大明|大晏|朝廷|锦衣卫|市舶司|银两|银子|铜钱|少爷|老爷|夫人|小姐|当家|掌柜|客栈|镖局|王爷|陛下|殿下|大人|衙役|仙门|宗门|福船|海寇|死囚)")
+PERIOD_CUE_CN = re.compile(r"(?:大明|明代|大晏|大唐|唐代|大宋|宋代|清代|古装|朝廷|锦衣卫|千户|百户|市舶司|银两|银子|铜钱|少爷|老爷|夫人|小姐|当家|掌柜|客栈|镖局|王爷|陛下|殿下|大人|衙役|仙门|宗门|福船|海寇|死囚)")
 MODERN_SLANG_CN = re.compile(r"(?:稳了|搞定了?|拿捏了|躺赢|破防|给力|拉满|掉线|开挂|打脸|格局打开|主打一个|妥妥的|没毛病|绝绝子|杠杠的|心态崩了|到位了|靠谱)")
 INTENT = re.compile(r"其实|故意|试探|逼|借机|掩饰|假装|装作|心里|真正|不敢|不想让|偏要|暗示|提醒|警告|讨好|拖延|拿捏|算计|激他|激她|威胁|示好|撒娇|嘴硬|台阶|赌|怕|想让|想要|要他|要她|别想|潜意|言外|——")
 
 SEG_TAG = re.compile(r'\b(M(?:0[1-9]|1[0-9]|20))\b')
-HEADER_DUR = re.compile(r'\*\*(?:单集|本集)?时长\*\*[:：]\s*(\d+)\s*(秒|分钟|分|s|min)')
-HEADER_ASPECT = re.compile(r'\*\*画幅\*\*[:：]\s*(16:9|2\.39:1|9:16)')
+HEADER_DUR = re.compile(r'(?:\*\*(?:单集|本集)?时长\*\*[:：]|预计时长[:：]?)\s*(\d+)\s*(秒|分钟|分|s|min)')
+HEADER_ASPECT = re.compile(r'(?:\*\*画幅\*\*[:：]\s*|[（(·\s])(16:9|2\.39:1|9:16)')
 HEADER_SEGS = re.compile(r'(\d+)\s*段\s*[×xX*]\s*15\s*秒')
 SPEAKER = re.compile(r'^\*\*([^*【]+?)\*\*\s*$')
-META_PREFIXES = ('#', '**出场', '**核心', '**造型', '**开场站位', '**场景站位')
+META_PREFIXES = ('#', '**出场', '**核心', '**造型', '**开场站位', '**场景站位', '- **GEO', '**GEO', '- **跨段', '- **入画')
 EN_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9 .'\-]*(\s*\((V\.O\.|O\.S\.|O\.C\.)\))?$")
 QUOTE_LINE = re.compile(r'^\s*[“"](.+)[”"]\s*$')
-END_LINE = re.compile(r'^\*\*【Episode\s+\d+\s*完\s*·\s*集尾钩子[:：]\s*([a-z]+)】\*\*\s*$')
+END_LINE = re.compile(r'^\*\*【(?:Episode\s+\d+|第\s*\d+\s*集)\s*完\s*·\s*集尾钩子[:：]\s*(.+?)】\*\*\s*$')
 EN_WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?")
 CJK = re.compile(r'[一-鿿]')
+
+# v6.4 A14-A18: GEO purity, 3-tier seam markers, empty-open/boot-scan, emotion-only parens, no native BGM
+GEO_LINE_RE = re.compile(r'^(?:-\s*)?\*\*GEO[^*]*\*\*[:：]\s*(.+)$', re.I)
+GEO_ACTION_CN = re.compile(r'(?:拔刀|抽刀|拔剑|冲向|扑向|掐住|抓起|转身走向|大步走进|掏出|挥斧|挥刀|低语|喝令|怒吼|跑进)')
+SEAM_MARKER_RE = re.compile(r'(?:PREV_TAIL|两级景别|景别跳切|跨段连戏|转场桥|冷暖色温|门槛|Match\s*Cut|物理遮挡|闪电白闪|器物.{0,4}声桥|声音桥|动量匹配)', re.I)
+EMPTY_OPEN_RE = re.compile(r'(?:先拍\s*\d+\s*秒(?:无人|空)|无人(?:的)?空(?:船|舱|房间|甲板)静止|纯空景静止|从(?:靴子|鞋底|脚尖)往上扫|缓缓扫过全套穿搭)')
+EMOTION_ONLY_PAREN_RE = re.compile(r'^[（(]\s*(?:震惊|愤怒|悲伤|恐惧|得意|害怕|开心|难过|委屈|惊讶|慌张|绝望|感动|生气|冷漠|吃惊)\s*[）)]$')
+NATIVE_BGM_RE = re.compile(r'(?:背景音乐(?:响起|渐强|骤起)|(?:悲伤|紧张|激昂|抒情|史诗)(?:的)?(?:BGM|配乐)(?:响起|渐强|进入)|配乐(?:响起|渐强|骤然响起))', re.I)
 
 
 def parse_episode_budget(head_text, default_sec, default_words, default_max_scenes, cli_aspect='auto', mode='overseas'):
@@ -115,8 +123,8 @@ def lint(path, a):
             in_comment = False
     content = [ln for ln in body if ln.strip() and ln.strip() != '---']
 
-    if not content or not re.match(r'^#\s*(Episode|第)\s*\d+', content[0].strip()):
-        errs.append('第一行应是 `# Episode NNN: 标题` 或 `# 第 NNN 集：标题`')
+    if not content or not re.match(r'^#\s*(?:《[^》]+》\s*)?(?:Episode|第)\s*\d+', content[0].strip()):
+        errs.append('第一行应是 `# Episode NNN: 标题`、`# 第 NNN 集：标题` 或 `# 《剧名》第 N 集：标题`')
     head = '\n'.join(content[:12])
     ep_sec, ep_word_limit, ep_max_scenes, ep_aspect = parse_episode_budget(
         head, a.seconds, a.words, a.max_scenes, a.aspect, a.mode
@@ -173,13 +181,20 @@ def lint(path, a):
             prev_act_text = ''
             continue
 
-        if s.startswith('**开场站位**') or s.startswith('**场景站位**'):
+        gm_geo = GEO_LINE_RE.match(s)
+        if s.startswith('**开场站位**') or s.startswith('**场景站位**') or gm_geo:
             speaker = None
             if cur_scene_no:
-                st_val = re.sub(r'^\*\*(?:开场|场景)站位\*\*[:：]\s*', '', s).strip()
+                st_val = gm_geo.group(1).strip() if gm_geo else re.sub(r'^\*\*(?:开场|场景)站位\*\*[:：]\s*', '', s).strip()
                 scene_has_staging[cur_scene_no] = st_val
                 if not SPATIAL_ANCHOR.search(st_val):
-                    warns.append(f'[A9 站位锁] 场 {cur_scene_no:02d} 的 `**开场站位**` 缺少空间锚点词（画左/画右/栅栏内外/桌旁/面朝等）：{st_val[:36]}')
+                    warns.append(f'[A9 站位锁] 场 {cur_scene_no:02d} 的空间/GEO 行缺少空间锚点词（画左/画右/居中/180°/主光/栅栏内外等）：{st_val[:36]}')
+                if gm_geo and GEO_ACTION_CN.search(st_val):
+                    errs.append(f'[A14 GEO纯地标] 场 {cur_scene_no:02d} 的 GEO 地图混入了人物动作「{GEO_ACTION_CN.search(st_val).group(0)}」→ GEO 只写静态地标、180°轴线与主光方向')
+            continue
+
+        if EMOTION_ONLY_PAREN_RE.match(s) and speaker:
+            warns.append(f'[A17 活表演] {speaker} 的表演提示「{s}」仅写了空洞情绪形容词 → 改写可见肌肉/呼吸/停手微动作（如咬肌一紧、喉结滚动、手指骤停）')
             continue
 
         if any(s.startswith(px) for px in META_PREFIXES):
@@ -285,6 +300,10 @@ def lint(path, a):
                 warns.append(
                     f'[A12 单镜单形态] 场 {cur_scene_no:02d} 同一行 △ 既悬吊网兜/包裹又直接散开露人形 → AI 极易在半空长出双腿变形，请拆成「闭合网兜砸积水水花遮挡切」+「下一拍甲板摊开态铁钩挑网揭示」两行：{act[:34]}'
                 )
+            if n_action <= 2 and EMPTY_OPEN_RE.search(act):
+                warns.append(f'[A16 感官钩子直入] 开场前两拍出现静态空景报幕或穿搭扫镜「{EMPTY_OPEN_RE.search(act).group(0)}」→ 第 1 秒直接切入触觉/听觉/悬念活体动作')
+            if not getattr(a, 'allow_native_bgm', False) and NATIVE_BGM_RE.search(act):
+                warns.append(f'[A18 禁原生BGM] 动作行出现原生配乐指令「{NATIVE_BGM_RE.search(act).group(0)}」→ 生成阶段只写现场环境声底与材质 SFX，BGM 留后期统一铺设')
             prev_act_text = act
 
     # v5.0 A9: 检查每场是否声明了 **开场站位**
@@ -314,9 +333,14 @@ def lint(path, a):
         if cnt > a.seg_words:
             warns.append(f'[分镜层] {seg} 对白 {cnt} 词 > {a.seg_words}：剧本可以不切段，交给分镜拆')
 
+    # v6.4 A15: 多场剧本需包含显式三阶跨段衔接标记
+    joined_all = '\n'.join(content)
+    if len(scenes) >= 2 and not SEAM_MARKER_RE.search(joined_all):
+        warns.append('[A15 三阶跨段衔接] 多场剧本未显式标定跨段衔接模式（PREV_TAIL / 两级景别跳切 / 四大转场桥：冷暖门槛、Match Cut、物理遮挡、器物声桥）')
+
     end_idx = next((i for i in range(len(content) - 1, -1, -1) if END_LINE.match(content[i].strip())), None)
     if end_idx is None:
-        errs.append('最后缺 `**【Episode NNN 完 · 集尾钩子：type】**`')
+        errs.append('最后缺 `**【Episode NNN 完 · 集尾钩子：type】**` 或 `**【第 N 集完 · 集尾钩子：……】**`')
     else:
         if end_idx != len(content) - 1:
             errs.append('结束标记之后还有内容')
@@ -368,7 +392,8 @@ def main():
     ap.add_argument('--seg-words', type=int, default=28, help='（分镜层，仅剧本标了 Mxx 时用）单段 15 秒对白上限')
     ap.add_argument('--seconds', type=int, default=120, help='默认基准时长（会被剧本头部的 **时长**：XXX 秒/分钟 自动覆盖）')
     ap.add_argument('--max-scenes', type=int, default=5, help='120s 基准最大场数（长集与横屏电影模式自动按比例放宽）')
-    ap.add_argument('--strict-staging', action='store_true', help='将缺少 **开场站位** 从 ⚠ 提升为 ❌ 硬门禁')
+    ap.add_argument('--strict-staging', action='store_true', help='将缺少 **开场站位**/GEO 从 ⚠ 提升为 ❌ 硬门禁')
+    ap.add_argument('--allow-native-bgm', action='store_true', help='允许剧本动作行出现原生 BGM 指令')
     a = ap.parse_args()
 
     files = []
