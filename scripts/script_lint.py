@@ -58,8 +58,8 @@ AI_CN = [
      '疑似「说明书式自言自语」→ 改用沉默、眼神和动作'),
     (re.compile(r"你也知道|大家都知道|我早就说过|还记得(?:吗|那天|昨晚)|昨晚你[^。！？]{2,20}所以"),
      '疑似「复述腔」→ 在场的人都知道的事不要用嘴复盘'),
-    (re.compile(r"怎么可能[！?？!]|这不可能|他(?:到底)?是什么(?:怪物|人)[！?？!]|一拳就|竟然[^。！？]{0,10}[！!]{1}"),
-     '疑似「捧哏惊叹」→ 改成失态动作或实际行动'),
+    (re.compile(r"怎么可能[！?？!]|这不可能|他(?:到底)?是什么(?:怪物|人)[！?？!]|一拳就|竟然[^。！？]{0,10}[！!]{1}|(?:胡说八道|死人才不会多嘴|休要血口喷人|臭丫头)"),
+     '疑似「捧哏惊叹/脸谱反派台词」→ 改成失态动作或克制台词'),
 ]
 PERIOD_CUE_CN = re.compile(r"(?:大明|明代|大晏|大唐|唐代|大宋|宋代|清代|古装|朝廷|锦衣卫|千户|百户|市舶司|银两|银子|铜钱|少爷|老爷|夫人|小姐|当家|掌柜|客栈|镖局|王爷|陛下|殿下|大人|衙役|仙门|宗门|福船|海寇|死囚)")
 MODERN_SLANG_CN = re.compile(r"(?:稳了|搞定了?|拿捏了|躺赢|破防|给力|拉满|掉线|开挂|打脸|格局打开|主打一个|妥妥的|没毛病|绝绝子|杠杠的|心态崩了|到位了|靠谱)")
@@ -84,6 +84,11 @@ SEAM_MARKER_RE = re.compile(r'(?:PREV_TAIL|两级景别|景别跳切|跨段连�
 EMPTY_OPEN_RE = re.compile(r'(?:先拍\s*\d+\s*秒(?:无人|空)|无人(?:的)?空(?:船|舱|房间|甲板)静止|纯空景静止|从(?:靴子|鞋底|脚尖)往上扫|缓缓扫过全套穿搭)')
 EMOTION_ONLY_PAREN_RE = re.compile(r'^[（(]\s*(?:震惊|愤怒|悲伤|恐惧|得意|害怕|开心|难过|委屈|惊讶|慌张|绝望|感动|生气|冷漠|吃惊)\s*[）)]$')
 NATIVE_BGM_RE = re.compile(r'(?:背景音乐(?:响起|渐强|骤起)|(?:悲伤|紧张|激昂|抒情|史诗)(?:的)?(?:BGM|配乐)(?:响起|渐强|进入)|配乐(?:响起|渐强|骤然响起))', re.I)
+# Ablation-derived mechanical lints (A19-A21): unshootable drugging labels, comic SFX bursts, interior/exterior breach
+DRUG_LABEL_RE = re.compile(r'被(?:下药|迷药|迷晕|毒晕)')
+DRUG_VISUAL_CUE_RE = re.compile(r'(?:药渍|药碗|药渣|药瓶|白沫|唇色发紫|乌青|青紫|残液)')
+COMIC_ONOMA_RE = re.compile(r'(?:轰|咚|砰|哐|咔嚓)[！!—]{2,}')
+EXTERIOR_HULL_VISUAL_RE = re.compile(r'(?:铁钩|官船)[^。；\n]{0,10}(?:砸穿|勾住|钩穿)[^。；\n]{0,6}船舷')
 
 
 def parse_episode_budget(head_text, default_sec, default_words, default_max_scenes, cli_aspect='auto', mode='overseas'):
@@ -161,6 +166,7 @@ def lint(path, a):
     screen_run, in_screen = 0, False
     cur_seg = None
     cur_scene_no = 0
+    cur_scene_interior = False
     scene_has_staging = {}
     scene_Order = []
     seg_words = {}
@@ -175,6 +181,7 @@ def lint(path, a):
         sc_m = re.match(r'^###\s*场\s*(\d+)', s)
         if sc_m:
             cur_scene_no = int(sc_m.group(1))
+            cur_scene_interior = bool(re.search(r'[·\s]内(?:[·\s]|$)', s))
             scene_Order.append((cur_scene_no, s))
             scene_has_staging.setdefault(cur_scene_no, None)
             speaker = None
@@ -304,6 +311,12 @@ def lint(path, a):
                 warns.append(f'[A16 感官钩子直入] 开场前两拍出现静态空景报幕或穿搭扫镜「{EMPTY_OPEN_RE.search(act).group(0)}」→ 第 1 秒直接切入触觉/听觉/悬念活体动作')
             if not getattr(a, 'allow_native_bgm', False) and NATIVE_BGM_RE.search(act):
                 warns.append(f'[A18 禁原生BGM] 动作行出现原生配乐指令「{NATIVE_BGM_RE.search(act).group(0)}」→ 生成阶段只写现场环境声底与材质 SFX，BGM 留后期统一铺设')
+            if DRUG_LABEL_RE.search(act) and not DRUG_VISUAL_CUE_RE.search(act) and not DRUG_VISUAL_CUE_RE.search(prev_act_text):
+                warns.append(f'[A19 不可拍标签] 场 {cur_scene_no:02d} 写了旁白式状态「{DRUG_LABEL_RE.search(act).group(0)}」但无可见证据（药渍/翻倒药碗/青紫唇色）→ 改为可拍视觉线索')
+            if COMIC_ONOMA_RE.search(act):
+                warns.append(f'[A20 漫画拟声词] 场 {cur_scene_no:02d} 动作行含夸张拟声标点「{COMIC_ONOMA_RE.search(act).group(0)}」→ 改写具体物理撞击声效描写')
+            if cur_scene_interior and EXTERIOR_HULL_VISUAL_RE.search(act) and not re.search(r'(?:舱外|头顶|传来|巨响|震动|木屑震落)', act):
+                warns.append(f'[A21 内景穿外景] 内景场 {cur_scene_no:02d} 直接描写了外部画面「{EXTERIOR_HULL_VISUAL_RE.search(act).group(0)}」→ 改由舱内巨响、震落木屑或切外景拍')
             prev_act_text = act
 
     # v5.0 A9: 检查每场是否声明了 **开场站位**

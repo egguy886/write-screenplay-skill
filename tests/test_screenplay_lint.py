@@ -133,6 +133,32 @@ class ScriptLintTests(unittest.TestCase):
         errs, _warns, _ = self._run_lint(bad)
         self.assertTrue(any("结束标记之后" in e for e in errs))
 
+    def test_a19_to_a21_ablation_failure_modes_enforced(self) -> None:
+        # A19: unshootable drugging label without visual cue
+        bad19 = CLEAN_MODE_A_CN.replace(
+            "舱门拍合隔断风雨，暖琥珀灯光落在矮木桌的空白羊皮上。",
+            "舱门拍合隔断风雨，角落躺着被下药昏迷的阿奴。",
+        )
+        _e, w19, _ = self._run_lint(bad19)
+        self.assertTrue(any("[A19 不可拍标签]" in w for w in w19), f"Expected A19 warn, got {w19}")
+
+        # A20: comic onomatopoeia + villain cliche
+        bad20 = CLEAN_MODE_A_CN.replace("“少管闲事。”", "“休要血口喷人！”").replace(
+            "铁笼外忽响沉重铁钩拖地声。",
+            "轰！！！舱壁猛震。",
+        )
+        _e, w20, _ = self._run_lint(bad20)
+        self.assertTrue(any("[A20 漫画拟声词]" in w for w in w20), f"Expected A20 warn, got {w20}")
+        self.assertTrue(any("脸谱反派" in w for w in w20), f"Expected villain cliche warn, got {w20}")
+
+        # A21: interior scene showing exterior hull breach without sound/vibration framing
+        bad21 = CLEAN_MODE_A_CN.replace(
+            "铁笼外忽响沉重铁钩拖地声。",
+            "一根官船铁钩砸穿船舷木板。",
+        )
+        _e, w21, _ = self._run_lint(bad21)
+        self.assertTrue(any("[A21 内景穿外景]" in w for w in w21), f"Expected A21 warn, got {w21}")
+
 
 if __name__ == "__main__":
     unittest.main()
