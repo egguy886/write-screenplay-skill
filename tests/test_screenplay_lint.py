@@ -159,6 +159,25 @@ class ScriptLintTests(unittest.TestCase):
         _e, w21, _ = self._run_lint(bad21)
         self.assertTrue(any("[A21 内景穿外景]" in w for w in w21), f"Expected A21 warn, got {w21}")
 
+    def test_a22_static_freeze_warns_and_motion_spine_seam_passes(self) -> None:
+        bad22 = CLEAN_MODE_A_CN.replace(
+            "沈吟二指刮过湿缆黑水凑近鼻端轻嗅，瞳孔骤缩。",
+            "沈吟完全静止站立，僵直不动。",
+        )
+        _e, w22, _ = self._run_lint(bad22)
+        self.assertTrue(any("[A22 禁僵直冻结]" in w for w in w22), f"Expected A22 warn, got {w22}")
+
+        spine_ok = CLEAN_MODE_A_CN.replace(
+            "跨段连戏与景别跳切**：35mm 手持随浪倾侧近景直入 → 85mm 眼部特写两级景别跳切",
+            "跨段连戏与运镜编排**：双景深变焦 Rack Focus 直入 → 起点→落点急摇 Whip Pan",
+        ).replace(
+            "跨段连戏与景别跳切**：门槛冷暖色温反差转场桥（外冷靛暴雨 → 内暖琥珀油灯），接 PREV_TAIL 同场连续链",
+            "跨段连戏与运镜编排**：运动脊线 Motion Spine 转场（顺时针香烟接海雾），跨镜声桥 <scenetrans>",
+        )
+        e_sp, w_sp, _ = self._run_lint(spine_ok)
+        self.assertEqual(e_sp, [])
+        self.assertEqual(w_sp, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,7 +80,7 @@ CJK = re.compile(r'[一-鿿]')
 # v6.4 A14-A18: GEO purity, 3-tier seam markers, empty-open/boot-scan, emotion-only parens, no native BGM
 GEO_LINE_RE = re.compile(r'^(?:-\s*)?\*\*GEO[^*]*\*\*[:：]\s*(.+)$', re.I)
 GEO_ACTION_CN = re.compile(r'(?:拔刀|抽刀|拔剑|冲向|扑向|掐住|抓起|转身走向|大步走进|掏出|挥斧|挥刀|低语|喝令|怒吼|跑进)')
-SEAM_MARKER_RE = re.compile(r'(?:PREV_TAIL|两级景别|景别跳切|跨段连戏|转场桥|冷暖色温|门槛|Match\s*Cut|物理遮挡|闪电白闪|器物.{0,4}声桥|声音桥|动量匹配)', re.I)
+SEAM_MARKER_RE = re.compile(r'(?:PREV_TAIL|两级景别|景别跳切|跨段连戏|运镜编排|转场桥|运动脊线|Motion\s*Spine|冷暖色温|门槛|Match\s*Cut|物理遮挡|闪电白闪|器物.{0,4}声桥|声音桥|跨镜声桥|scenetrans|动量匹配|双景深变焦|Rack\s*Focus|急摇|Whip\s*Pan|穿前景|Super\s*Dolly)', re.I)
 EMPTY_OPEN_RE = re.compile(r'(?:先拍\s*\d+\s*秒(?:无人|空)|无人(?:的)?空(?:船|舱|房间|甲板)静止|纯空景静止|从(?:靴子|鞋底|脚尖)往上扫|缓缓扫过全套穿搭)')
 EMOTION_ONLY_PAREN_RE = re.compile(r'^[（(]\s*(?:震惊|愤怒|悲伤|恐惧|得意|害怕|开心|难过|委屈|惊讶|慌张|绝望|感动|生气|冷漠|吃惊)\s*[）)]$')
 NATIVE_BGM_RE = re.compile(r'(?:背景音乐(?:响起|渐强|骤起)|(?:悲伤|紧张|激昂|抒情|史诗)(?:的)?(?:BGM|配乐)(?:响起|渐强|进入)|配乐(?:响起|渐强|骤然响起))', re.I)
@@ -89,6 +89,8 @@ DRUG_LABEL_RE = re.compile(r'被(?:下药|迷药|迷晕|毒晕)')
 DRUG_VISUAL_CUE_RE = re.compile(r'(?:药渍|药碗|药渣|药瓶|白沫|唇色发紫|乌青|青紫|残液)')
 COMIC_ONOMA_RE = re.compile(r'(?:轰|咚|砰|哐|咔嚓)[！!—]{2,}')
 EXTERIOR_HULL_VISUAL_RE = re.compile(r'(?:铁钩|官船)[^。；\n]{0,10}(?:砸穿|勾住|钩穿)[^。；\n]{0,6}船舷')
+# v6.5 A22: 僵直冻结指令检测（下游 H3 实测写“僵直不动/完全静止站立”会砍掉 80% 运镜并冻住表情）
+STATIC_FREEZE_CN_RE = re.compile(r'(?:完全静止站立|僵直不动|浑身僵硬不动|一动不动地站着|死死钉在原地不动)')
 
 
 def parse_episode_budget(head_text, default_sec, default_words, default_max_scenes, cli_aspect='auto', mode='overseas'):
@@ -317,6 +319,8 @@ def lint(path, a):
                 warns.append(f'[A20 漫画拟声词] 场 {cur_scene_no:02d} 动作行含夸张拟声标点「{COMIC_ONOMA_RE.search(act).group(0)}」→ 改写具体物理撞击声效描写')
             if cur_scene_interior and EXTERIOR_HULL_VISUAL_RE.search(act) and not re.search(r'(?:舱外|头顶|传来|巨响|震动|木屑震落)', act):
                 warns.append(f'[A21 内景穿外景] 内景场 {cur_scene_no:02d} 直接描写了外部画面「{EXTERIOR_HULL_VISUAL_RE.search(act).group(0)}」→ 改由舱内巨响、震落木屑或切外景拍')
+            if STATIC_FREEZE_CN_RE.search(act):
+                warns.append(f'[A22 禁僵直冻结] 场 {cur_scene_no:02d} 动作行含僵死指令「{STATIC_FREEZE_CN_RE.search(act).group(0)}」（下游视频模型会因此砍掉80%运镜并冻成蜡像）→ 改为自然呼吸/风吹发丝下的“擦刀手骤停/指节攥白”活体静止')
             prev_act_text = act
 
     # v5.0 A9: 检查每场是否声明了 **开场站位**
